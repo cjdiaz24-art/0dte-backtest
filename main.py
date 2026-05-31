@@ -45,6 +45,8 @@ class BacktestRequest(BaseModel):
     underlying_symbol: str = Field("^GSPC", description="Underlying symbol (e.g. ^GSPC)")
     entry_time: str = Field("12:00", description="Entry time (e.g. 12:00)")
     exit_time: str = Field("16:00", description="Exit time (e.g. 16:00)")
+    take_profit: float = Field(50.0, ge=0.0, le=100.0, description="Take profit target percent (0-100)")
+    stop_loss: float = Field(3.0, ge=0.0, le=10.0, description="Stop loss multiplier of credit (e.g. 3.0x)")
     short_delta: float = Field(0.10, ge=0.01, le=0.50, description="Short delta (e.g. 0.10)")
     wing_width: float = Field(10.0, ge=1.0, le=100.0, description="Wing width in points (e.g. 10.0)")
     slippage: float = Field(0.10, ge=0.0, le=5.0, description="Slippage per contract leg (e.g. 0.10)")
@@ -98,6 +100,8 @@ async def run_backtest(req: BacktestRequest):
             end_date_str=req.end_date,
             entry_time=req.entry_time,
             exit_time=req.exit_time,
+            take_profit=req.take_profit,
+            stop_loss=req.stop_loss,
             short_delta=req.short_delta,
             wing_width=req.wing_width,
             slippage=req.slippage,

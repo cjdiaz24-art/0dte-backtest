@@ -75,11 +75,17 @@ const formatPercent = (val) => {
     return `${val >= 0 ? '+' : ''}${val.toFixed(2)}%`;
 };
 
-// Initial Setup on DOM Content Loaded
-document.addEventListener('DOMContentLoaded', async () => {
+// Initial Setup on DOM Content Loaded / Ready
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initApp);
+} else {
+    initApp();
+}
+
+async function initApp() {
     await fetchDates();
     setupEventListeners();
-});
+}
 
 // Setup Form Elements and Listeners
 function setupEventListeners() {
@@ -92,7 +98,7 @@ function setupEventListeners() {
         } else {
             sizingValueLabel.textContent = 'Contract Count';
             sizingValueUnit.textContent = 'contracts';
-            document.getElementById('sizingValue').value = 10;
+            document.getElementById('sizingValue').value = 1;
         }
     });
 
@@ -237,6 +243,8 @@ async function runBacktest() {
         underlying_symbol: document.getElementById('underlyingSymbol').value,
         entry_time: document.getElementById('entryTime').value,
         exit_time: document.getElementById('exitTime').value,
+        take_profit: parseFloat(document.getElementById('takeProfit').value),
+        stop_loss: parseFloat(document.getElementById('stopLoss').value),
         short_delta: parseFloat(document.getElementById('shortDelta').value),
         wing_width: parseFloat(document.getElementById('wingWidth').value),
         slippage: parseFloat(document.getElementById('slippage').value),
@@ -390,6 +398,15 @@ function updateEquityChart() {
                                 label += context.raw.toFixed(2) + '%';
                             }
                             return label;
+                        },
+                        afterBody: function(contexts) {
+                            const context = contexts[0];
+                            const dataIdx = context.dataIndex;
+                            const dataPoint = equityCurveData[dataIdx];
+                            if (dataPoint && dataPoint.exit_reason) {
+                                return `Exit: ${dataPoint.exit_reason}`;
+                            }
+                            return '';
                         }
                     }
                 }
@@ -558,6 +575,19 @@ function renderTable() {
         const dateObj = new Date(t.date + 'T00:00:00');
         const weekday = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
 
+        let exitBadge = '';
+        if (t.exit_reason.includes('Take Profit')) {
+            exitBadge = `<span class="badge badge-win"><i class="fa-solid fa-circle-check"></i> ${t.exit_reason}</span>`;
+        } else if (t.exit_reason.includes('Stop Loss')) {
+            exitBadge = `<span class="badge badge-loss"><i class="fa-solid fa-triangle-exclamation"></i> ${t.exit_reason}</span>`;
+        } else if (t.exit_reason === 'Expiration') {
+            exitBadge = `<span class="badge badge-flat"><i class="fa-solid fa-hourglass-end"></i> Expired</span>`;
+        } else {
+            exitBadge = `<span class="badge badge-flat"><i class="fa-solid fa-clock"></i> ${t.exit_reason}</span>`;
+        }
+        
+        const sourceBadge = `<span class="badge-source ${sourceClass}" style="margin-top: 4px; display: inline-block;">${t.source.split(' ')[0]}</span>`;
+
         tr.innerHTML = `
             <td><strong>${weekday}, ${t.date}</strong></td>
             <td>$${t.entry_price.toFixed(2)}</td>
@@ -576,7 +606,10 @@ function renderTable() {
             <td>${t.contracts}</td>
             <td>${pnlBadge}</td>
             <td><strong>$${t.capital.toLocaleString()}</strong></td>
-            <td><span class="badge-source ${sourceClass}">${t.source.split(' ')[0]}</span></td>
+            <td>
+                ${exitBadge}<br>
+                ${sourceBadge}
+            </td>
         `;
         logTableBody.appendChild(tr);
     });
@@ -653,10 +686,15 @@ function exportToCSV() {
         const symClean = document.getElementById('underlyingSymbol').value.replace('^', '');
         const entryT = document.getElementById('entryTime').value;
         const exitT = document.getElementById('exitTime').value;
+        const tpVal = document.getElementById('takeProfit').value;
+        const slVal = document.getElementById('stopLoss').value;
+        
         csvContent += `# === Iron Condor Backtest Summary ===\n`;
         csvContent += `# Symbol: ${symClean}\n`;
         csvContent += `# Entry Time: ${entryT}\n`;
         csvContent += `# Exit Time: ${exitT}\n`;
+        csvContent += `# Take Profit Target: ${tpVal > 0 && tpVal < 100 ? tpVal + '%' : 'Disabled'}\n`;
+        csvContent += `# Stop Loss Limit: ${slVal > 0 ? slVal + 'x Credit' : 'Disabled'}\n`;
         csvContent += `# Date Range: ${startDateInput.value} to ${endDateInput.value}\n`;
         csvContent += `# Initial Capital: $${lastBacktestMetrics.initial_capital.toLocaleString()}\n`;
         csvContent += `# Final Capital: $${lastBacktestMetrics.final_capital.toLocaleString()}\n`;
@@ -675,7 +713,7 @@ function exportToCSV() {
     const entryT = document.getElementById('entryTime').value;
     const exitT = document.getElementById('exitTime').value;
     const volIdx = document.getElementById('underlyingSymbol').value === '^NDX' ? 'VXN' : 'VIX';
-    csvContent += `Date,${symClean} Price (${entryT}),${symClean} Price (${exitT}),${volIdx},Short Put Strike,Long Put Strike,Short Call Strike,Long Call Strike,Put Delta,Call Delta,Gross Credit,Net Credit,Debit Exit,Contracts,Trade PnL,Portfolio Capital,Source\n`;
+    csvContent += `Date,${symClean} Price (${entryT}),${symClean} Price (${exitT}),${volIdx},Short Put Strike,Long Put Strike,Short Call Strike,Long Call Strike,Put Delta,Call Delta,Gross Credit,Net Credit,Debit Exit,Contracts,Trade PnL,Portfolio Capital,Exit Status,Source\n`;
 
     filteredTrades.forEach(t => {
         const row = [
@@ -695,6 +733,7 @@ function exportToCSV() {
             t.contracts,
             t.pnl,
             t.capital,
+            t.exit_reason,
             t.source
         ].join(",");
         csvContent += row + "\n";

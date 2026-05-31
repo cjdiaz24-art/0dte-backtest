@@ -96,12 +96,13 @@ def find_strike_for_delta(S, t, r, sigma, target_delta, option_type="call"):
 class SPXIronCondorBacktester:
     def __init__(self, data_df):
         self.data = data_df
-
     def run(self, 
             start_date_str, 
             end_date_str, 
             entry_time="12:00",
             exit_time="16:00",
+            take_profit=50.0,
+            stop_loss=3.0,
             short_delta=0.10, 
             wing_width=10.0, 
             slippage=0.10, 
@@ -134,9 +135,24 @@ class SPXIronCondorBacktester:
         if entry_hour >= exit_hour:
             return {"error": "Exit time must be strictly after entry time."}
 
-        # Calculate time to expiration at entry and exit (hours to 4 PM expiration, scaled to years)
+        # Determine candidate hour checkpoints for intraday SL/TP evaluation
+        candidate_hours = ["10:00", "12:00", "14:00", "15:00", "15:30", "16:00"]
+        
+        def parse_time_to_float(t_str):
+            h, m = map(float, t_str.split(":"))
+            return h + m / 60.0
+
+        entry_val = parse_time_to_float(entry_time)
+        exit_val = parse_time_to_float(exit_time)
+        
+        checkpoints = []
+        for h_str in candidate_hours:
+            h_val = parse_time_to_float(h_str)
+            if h_val > entry_val and h_val <= exit_val:
+                checkpoints.append(h_str)
+
+        # Calculate time to expiration at entry (hours to 4 PM expiration, scaled to years)
         t_entry = max(0.0, 16.0 - entry_hour) / (24.0 * 365.0)
-        t_exit = max(0.0, 16.0 - exit_hour) / (24.0 * 365.0)
 
         # Dynamic column keys in data
         entry_col = f"price_{entry_time.replace(':', '_')}"
@@ -158,13 +174,13 @@ class SPXIronCondorBacktester:
             "capital": capital,
             "pnl": 0.0,
             "cum_pnl": 0.0,
-            "pct_return": 0.0
+            "pct_return": 0.0,
+            "exit_reason": "Initial State"
         })
 
         for idx, row in df_filtered.iterrows():
             date_str = row["date_str"]
             S_entry = row[entry_col]
-            S_exit = row[exit_col]
             vix = row["vix"]
             
             # Apply volatility multiplier for 0DTE implied volatility simulation
@@ -199,22 +215,58 @@ class SPXIronCondorBacktester:
             total_slippage = 4.0 * slippage
             net_credit = max(0.0, gross_credit - total_slippage)
 
-            # 6. Option pricing at exit (Early Close or Expiration)
-            if t_exit <= 0:
-                # Expiration value of the spreads
-                put_loss = min(wing_width, max(0.0, short_put_strike - S_exit))
-                call_loss = min(wing_width, max(0.0, S_exit - short_call_strike))
-                debit_exit = put_loss + call_loss
-            else:
-                # Price options at exit using Black-Scholes
-                sp_exit_price, _ = black_scholes_option(S_exit, short_put_strike, t_exit, risk_free_rate, sigma, "put")
-                lp_exit_price, _ = black_scholes_option(S_exit, long_put_strike, t_exit, risk_free_rate, sigma, "put")
-                sc_exit_price, _ = black_scholes_option(S_exit, short_call_strike, t_exit, risk_free_rate, sigma, "call")
-                lc_exit_price, _ = black_scholes_option(S_exit, long_call_strike, t_exit, risk_free_rate, sigma, "call")
+            # 6. Simulate Intraday Checkpoints for Stop Loss & Take Profit
+            debit_exit = 0.0
+            S_exit = row[exit_col]
+            exit_reason = "Expiration" if exit_time == "16:00" else "Target Time"
+            
+            for cp_time in checkpoints:
+                cp_hour = parse_time_to_float(cp_time)
+                t_cp = max(0.0, 16.0 - cp_hour) / (24.0 * 365.0)
                 
-                put_exit_val = min(wing_width, max(0.0, sp_exit_price - lp_exit_price))
-                call_exit_val = min(wing_width, max(0.0, sc_exit_price - lc_exit_price))
-                debit_exit = put_exit_val + call_exit_val
+                # Get index price at this checkpoint
+                cp_col = f"price_{cp_time.replace(':', '_')}"
+                S_cp = row[cp_col]
+                
+                # Calculate debit to close at this checkpoint
+                if t_cp <= 0:
+                    # Expiration value
+                    put_loss = min(wing_width, max(0.0, short_put_strike - S_cp))
+                    call_loss = min(wing_width, max(0.0, S_cp - short_call_strike))
+                    debit_cp = put_loss + call_loss
+                else:
+                    # BS early close value
+                    sp_cp_price, _ = black_scholes_option(S_cp, short_put_strike, t_cp, risk_free_rate, sigma, "put")
+                    lp_cp_price, _ = black_scholes_option(S_cp, long_put_strike, t_cp, risk_free_rate, sigma, "put")
+                    sc_cp_price, _ = black_scholes_option(S_cp, short_call_strike, t_cp, risk_free_rate, sigma, "call")
+                    lc_cp_price, _ = black_scholes_option(S_cp, long_call_strike, t_cp, risk_free_rate, sigma, "call")
+                    
+                    put_exit_val = min(wing_width, max(0.0, sp_cp_price - lp_cp_price))
+                    call_exit_val = min(wing_width, max(0.0, sc_cp_price - lc_cp_price))
+                    debit_cp = put_exit_val + call_exit_val
+                
+                # Check Take Profit
+                if take_profit > 0.0 and take_profit < 100.0:
+                    tp_threshold = net_credit * (1.0 - take_profit / 100.0)
+                    if debit_cp <= tp_threshold:
+                        debit_exit = debit_cp
+                        S_exit = S_cp
+                        exit_reason = f"Take Profit ({cp_time})"
+                        break
+                
+                # Check Stop Loss
+                if stop_loss > 0.0:
+                    sl_threshold = net_credit * stop_loss
+                    if debit_cp >= sl_threshold:
+                        debit_exit = debit_cp
+                        S_exit = S_cp
+                        exit_reason = f"Stop Loss ({cp_time})"
+                        break
+                
+                # If we completed without trigger, close at exit_time
+                if cp_time == exit_time:
+                    debit_exit = debit_cp
+                    S_exit = S_cp
 
             # PnL per share
             pnl_per_share = net_credit - debit_exit
@@ -260,7 +312,8 @@ class SPXIronCondorBacktester:
                 "pnl": round(trade_pnl, 2),
                 "capital": round(capital, 2),
                 "drawdown": round(drawdown * 100, 2),
-                "source": row["source"]
+                "source": row["source"],
+                "exit_reason": exit_reason
             })
 
             equity_curve.append({
@@ -268,10 +321,9 @@ class SPXIronCondorBacktester:
                 "capital": round(capital, 2),
                 "pnl": round(trade_pnl, 2),
                 "cum_pnl": round(capital - initial_capital, 2),
-                "pct_return": round(((capital - initial_capital) / initial_capital) * 100, 2)
+                "pct_return": round(((capital - initial_capital) / initial_capital) * 100, 2),
+                "exit_reason": exit_reason
             })
-
-        # Calculate backtest performance metrics
         trades_df = pd.DataFrame(trades)
         
         total_trades = len(trades_df)

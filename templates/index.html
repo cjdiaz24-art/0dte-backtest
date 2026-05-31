@@ -134,18 +134,18 @@
                         <div class="form-group">
                             <label for="sizingType">Position Sizing Mode</label>
                             <select id="sizingType" name="position_sizing">
-                                <option value="capital_pct" selected>Percent of Capital Allocation</option>
-                                <option value="fixed">Fixed Contract Count</option>
+                                <option value="fixed" selected>Fixed Contract Count</option>
+                                <option value="capital_pct">Percent of Capital Allocation</option>
                             </select>
                         </div>
 
                         <!-- Capital and Allocation Value -->
                         <div class="form-row split">
                             <div class="form-group">
-                                <label id="sizingValueLabel" for="sizingValue">Allocated Pct / Size</label>
+                                <label id="sizingValueLabel" for="sizingValue">Contract Count</label>
                                 <div class="input-with-unit">
-                                    <input type="number" id="sizingValue" name="sizing_val" min="0.1" step="0.1" value="10" required>
-                                    <span class="unit" id="sizingValueUnit">%</span>
+                                    <input type="number" id="sizingValue" name="sizing_val" min="0.1" step="0.1" value="1" required>
+                                    <span class="unit" id="sizingValueUnit">contracts</span>
                                 </div>
                             </div>
                             <div class="form-group">
@@ -153,6 +153,28 @@
                                 <div class="input-with-unit">
                                     <span class="prefix">$</span>
                                     <input type="number" id="initialCapital" name="initial_capital" min="1000" step="1000" value="10000" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Stop Loss & Take Profit -->
+                        <div class="form-row split">
+                            <div class="form-group">
+                                <label for="takeProfit" title="Closes trade early if premium drops to target. Enter 0 or 100 to disable.">
+                                    Take Profit Target <i class="fa-regular fa-circle-question info-tip"></i>
+                                </label>
+                                <div class="input-with-unit">
+                                    <input type="number" id="takeProfit" name="take_profit" min="0" max="100" step="5" value="50" required>
+                                    <span class="unit">%</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="stopLoss" title="Closes trade early if loss expands to multiple of credit (e.g. 3.0x is a 200% loss). Enter 0 to disable.">
+                                    Stop Loss Limit <i class="fa-regular fa-circle-question info-tip"></i>
+                                </label>
+                                <div class="input-with-unit">
+                                    <input type="number" id="stopLoss" name="stop_loss" min="0.0" max="10.0" step="0.5" value="3.0" required>
+                                    <span class="unit">x</span>
                                 </div>
                             </div>
                         </div>
@@ -333,7 +355,7 @@
                                         <th>Contracts</th>
                                         <th>Net PnL</th>
                                         <th>Capital</th>
-                                        <th>Source</th>
+                                        <th>Exit Status</th>
                                     </tr>
                                 </thead>
                                 <tbody id="logTableBody">
@@ -359,6 +381,6 @@
     </div>
 
     <!-- Custom Script -->
-    <script src="/static/js/app.js"></script>
+    <script src="/static/js/app.js?v=2.1"></script>
 </body>
 </html>
