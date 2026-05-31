@@ -237,7 +237,7 @@
                             <div class="kpi-value-container">
                                 <span class="kpi-value" id="kpiProfitFactor">0.00</span>
                             </div>
-                            <span class="kpi-desc">Gross Profit / Gross Loss</span>
+                            <span class="kpi-desc">Ratio of gross gains to gross losses. Values > 1.0 indicate a profitable strategy.</span>
                         </div>
                         <!-- Max Drawdown -->
                         <div class="glass-panel kpi-card">
@@ -245,7 +245,7 @@
                             <div class="kpi-value-container">
                                 <span class="kpi-value negative" id="kpiDrawdown">0.00%</span>
                             </div>
-                            <span class="kpi-desc" id="kpiDrawdownLabel">Historical peak-to-trough</span>
+                            <span class="kpi-desc" id="kpiDrawdownLabel">The largest peak-to-trough drop in capital. Measures worst-case historical risk.</span>
                         </div>
                         <!-- Sharpe Ratio -->
                         <div class="glass-panel kpi-card">
@@ -253,7 +253,7 @@
                             <div class="kpi-value-container">
                                 <span class="kpi-value" id="kpiSharpe">0.00</span>
                             </div>
-                            <span class="kpi-desc">Annualized risk-adjusted</span>
+                            <span class="kpi-desc">Annualized risk-adjusted return relative to volatility. Values > 1.0 are good.</span>
                         </div>
                         <!-- Avg Trade PnL -->
                         <div class="glass-panel kpi-card">
@@ -262,6 +262,22 @@
                                 <span class="kpi-value" id="kpiAvgTrade">$0.00</span>
                             </div>
                             <span class="kpi-desc" id="kpiAvgWinLoss">Win: $0 | Loss: $0</span>
+                        </div>
+                        <!-- Max Win Streak -->
+                        <div class="glass-panel kpi-card">
+                            <span class="kpi-label">Max Win Streak</span>
+                            <div class="kpi-value-container">
+                                <span class="kpi-value positive" id="kpiWinStreak">0 days</span>
+                            </div>
+                            <span class="kpi-desc" id="kpiWinStreakDesc">Most consecutive profitable trading days.</span>
+                        </div>
+                        <!-- Max Loss Streak -->
+                        <div class="glass-panel kpi-card">
+                            <span class="kpi-label">Max Loss Streak</span>
+                            <div class="kpi-value-container">
+                                <span class="kpi-value negative" id="kpiLossStreak">0 days</span>
+                            </div>
+                            <span class="kpi-desc" id="kpiLossStreakDesc">Most consecutive unprofitable trading days.</span>
                         </div>
                     </div>
 
@@ -316,6 +332,14 @@
                                 <div class="stats-row">
                                     <span class="stats-label">Flat Days (No trade)</span>
                                     <span class="stats-val" id="statFlatTrades">0</span>
+                                </div>
+                                <div class="stats-row">
+                                    <span class="stats-label">Max Win Streak</span>
+                                    <span class="stats-val text-green" id="statWinStreak">0 days</span>
+                                </div>
+                                <div class="stats-row">
+                                    <span class="stats-label">Max Loss Streak</span>
+                                    <span class="stats-val text-red" id="statLossStreak">0 days</span>
                                 </div>
                             </div>
                         </div>

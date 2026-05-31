@@ -367,6 +367,50 @@ class SPXIronCondorBacktester:
         best_trade = float(trades_df["pnl"].max()) if total_trades > 0 else 0.0
         worst_trade = float(trades_df["pnl"].min()) if total_trades > 0 else 0.0
 
+        # Calculate streaks (consecutive days of winning or losing)
+        max_win_streak = 0
+        max_loss_streak = 0
+        current_win_streak = 0
+        current_loss_streak = 0
+        
+        win_streak_start = None
+        win_streak_end = None
+        loss_streak_start = None
+        loss_streak_end = None
+        
+        current_win_start = None
+        current_loss_start = None
+        
+        if total_trades > 0:
+            for idx, row in trades_df.iterrows():
+                pnl = row["pnl"]
+                date = row["date"]
+                if pnl > 0:
+                    if current_win_streak == 0:
+                        current_win_start = date
+                    current_win_streak += 1
+                    current_loss_streak = 0
+                    current_loss_start = None
+                    if current_win_streak > max_win_streak:
+                        max_win_streak = current_win_streak
+                        win_streak_start = current_win_start
+                        win_streak_end = date
+                elif pnl < 0:
+                    if current_loss_streak == 0:
+                        current_loss_start = date
+                    current_loss_streak += 1
+                    current_win_streak = 0
+                    current_win_start = None
+                    if current_loss_streak > max_loss_streak:
+                        max_loss_streak = current_loss_streak
+                        loss_streak_start = current_loss_start
+                        loss_streak_end = date
+                else:
+                    current_win_streak = 0
+                    current_loss_streak = 0
+                    current_win_start = None
+                    current_loss_start = None
+
         metrics = {
             "initial_capital": round(float(initial_capital), 2),
             "final_capital": round(float(capital), 2),
@@ -384,7 +428,13 @@ class SPXIronCondorBacktester:
             "avg_loss": round(float(avg_loss), 2),
             "avg_trade": round(float(avg_trade), 2),
             "best_trade": round(best_trade, 2),
-            "worst_trade": round(worst_trade, 2)
+            "worst_trade": round(worst_trade, 2),
+            "max_win_streak": int(max_win_streak),
+            "max_loss_streak": int(max_loss_streak),
+            "win_streak_start": win_streak_start or "",
+            "win_streak_end": win_streak_end or "",
+            "loss_streak_start": loss_streak_start or "",
+            "loss_streak_end": loss_streak_end or ""
         }
 
         # Clean JSON types (convert numpy floats/ints to native python)

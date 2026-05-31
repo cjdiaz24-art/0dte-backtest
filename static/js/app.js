@@ -338,6 +338,30 @@ function renderKPIs(metrics) {
     statBestTrade.textContent = formatCurrency(metrics.best_trade);
     statWorstTrade.textContent = formatCurrency(metrics.worst_trade);
     statFlatTrades.textContent = metrics.flat;
+
+    // Streaks
+    document.getElementById('kpiWinStreak').textContent = `${metrics.max_win_streak} day${metrics.max_win_streak !== 1 ? 's' : ''}`;
+    document.getElementById('kpiLossStreak').textContent = `${metrics.max_loss_streak} day${metrics.max_loss_streak !== 1 ? 's' : ''}`;
+    
+    if (metrics.max_win_streak > 0 && metrics.win_streak_start && metrics.win_streak_end) {
+        const start = formatDateString(metrics.win_streak_start);
+        const end = formatDateString(metrics.win_streak_end);
+        document.getElementById('kpiWinStreakDesc').textContent = `${start} - ${end}`;
+        document.getElementById('statWinStreak').textContent = `${metrics.max_win_streak} days (${start} to ${end})`;
+    } else {
+        document.getElementById('kpiWinStreakDesc').textContent = 'Most consecutive profitable trading days.';
+        document.getElementById('statWinStreak').textContent = '0 days';
+    }
+
+    if (metrics.max_loss_streak > 0 && metrics.loss_streak_start && metrics.loss_streak_end) {
+        const start = formatDateString(metrics.loss_streak_start);
+        const end = formatDateString(metrics.loss_streak_end);
+        document.getElementById('kpiLossStreakDesc').textContent = `${start} - ${end}`;
+        document.getElementById('statLossStreak').textContent = `${metrics.max_loss_streak} days (${start} to ${end})`;
+    } else {
+        document.getElementById('kpiLossStreakDesc').textContent = 'Most consecutive unprofitable trading days.';
+        document.getElementById('statLossStreak').textContent = '0 days';
+    }
 }
 
 // Draw Equity growth Curve
@@ -704,6 +728,8 @@ function exportToCSV() {
         csvContent += `# Sharpe Ratio: ${lastBacktestMetrics.sharpe_ratio.toFixed(2)}\n`;
         csvContent += `# Max Drawdown: ${lastBacktestMetrics.max_drawdown.toFixed(2)}%\n`;
         csvContent += `# Profit Factor: ${lastBacktestMetrics.profit_factor.toFixed(2)}\n`;
+        csvContent += `# Max Win Streak: ${lastBacktestMetrics.max_win_streak} days\n`;
+        csvContent += `# Max Loss Streak: ${lastBacktestMetrics.max_loss_streak} days\n`;
         csvContent += `# Total Trade Days: ${lastBacktestMetrics.total_trades}\n`;
         csvContent += `# ====================================\n\n`;
     }
