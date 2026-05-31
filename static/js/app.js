@@ -555,8 +555,11 @@ function renderTable() {
 
         const sourceClass = t.source.includes('Hourly') ? '' : 'interpolated';
 
+        const dateObj = new Date(t.date + 'T00:00:00');
+        const weekday = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
+
         tr.innerHTML = `
-            <td><strong>${t.date}</strong></td>
+            <td><strong>${weekday}, ${t.date}</strong></td>
             <td>$${t.entry_price.toFixed(2)}</td>
             <td>$${t.exit_price.toFixed(2)}</td>
             <td>${t.vix.toFixed(2)}%</td>
