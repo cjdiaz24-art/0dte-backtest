@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPX 0DTE Iron Condor Backtester - Institutional Dashboard</title>
+    <meta name="description" content="Simulate, analyze, and optimize SPX 0DTE Iron Condor options strategies using historical index and volatility data with our advanced Black-Scholes simulator.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <i class="fa-solid fa-chart-line logo-icon"></i>
+                <div>
+                    <h1 class="logo-title">SPX 0DTE Iron Condor</h1>
+                    <p class="logo-subtitle">Black-Scholes Quantitative Backtester</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <div class="data-range-badge" id="dataRangeBadge">
+                    <i class="fa-solid fa-database"></i> Loading database scope...
+                </div>
+                <button class="btn btn-secondary" id="btnRefreshData" title="Fetch fresh daily/hourly data from Yahoo Finance">
+                    <i class="fa-solid fa-arrows-rotate" id="refreshIcon"></i> Sync Data
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <div class="workspace-grid">
+            <!-- Sidebar: Parameters -->
+            <aside class="sidebar">
+                <div class="glass-panel parameters-panel">
+                    <h2 class="panel-title"><i class="fa-solid fa-sliders"></i> Strategy Parameters</h2>
+                    <form id="backtestForm" class="parameters-form">
+                        <!-- Underlying Symbol -->
+                        <div class="form-group">
+                            <label for="underlyingSymbol">Underlying Symbol</label>
+                            <select id="underlyingSymbol" name="underlying_symbol">
+                                <option value="^GSPC" selected>SPX (S&P 500 Index)</option>
+                                <option value="^NDX">NDX (Nasdaq 100 Index)</option>
+                                <option value="^RUT">RUT (Russell 2000 Index)</option>
+                            </select>
+                        </div>
+
+                        <!-- Date Inputs -->
+                        <div class="form-row split">
+                            <div class="form-group">
+                                <label for="startDate">Start Date</label>
+                                <input type="date" id="startDate" name="start_date" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="endDate">End Date</label>
+                                <input type="date" id="endDate" name="end_date" required>
+                            </div>
+                        </div>
+
+                        <!-- Trade Timings -->
+                        <div class="form-row split">
+                            <div class="form-group">
+                                <label for="entryTime">Entry Time</label>
+                                <select id="entryTime" name="entry_time">
+                                    <option value="10:00">10:00 AM (Delayed Open)</option>
+                                    <option value="12:00" selected>12:00 PM (Noon)</option>
+                                    <option value="14:00">02:00 PM (Late EOD)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="exitTime">Exit Time</label>
+                                <select id="exitTime" name="exit_time">
+                                    <option value="14:00">02:00 PM (Early Close)</option>
+                                    <option value="15:00">03:00 PM (Late Afternoon)</option>
+                                    <option value="15:30">03:30 PM (Pre-Close)</option>
+                                    <option value="16:00" selected>04:00 PM (Expiration)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group-note">
+                            <i class="fa-solid fa-circle-info"></i> Noon-to-Close is the optimized core 0DTE trade window.
+                        </div>
+
+                        <hr class="divider">
+
+                        <!-- Short Delta & Wing Width -->
+                        <div class="form-row split">
+                            <div class="form-group">
+                                <label for="shortDelta">Short Delta</label>
+                                <div class="input-with-unit">
+                                    <input type="number" id="shortDelta" name="short_delta" min="0.01" max="0.50" step="0.01" value="0.10" required>
+                                    <span class="unit">δ</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="wingWidth">Wing Width</label>
+                                <div class="input-with-unit">
+                                    <input type="number" id="wingWidth" name="wing_width" min="1" max="100" step="1" value="10" required>
+                                    <span class="unit">pts</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Volatility Multiplier & Risk Free Rate -->
+                        <div class="form-row split">
+                            <div class="form-group">
+                                <label for="volMultiplier" title="Multiplies VIX to simulate the intraday premium of 0DTE options.">
+                                    0DTE Vol Multiplier <i class="fa-regular fa-circle-question info-tip"></i>
+                                </label>
+                                <input type="number" id="volMultiplier" name="volatility_multiplier" min="0.5" max="3.0" step="0.1" value="1.5" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="riskFreeRate">Risk-Free Rate</label>
+                                <div class="input-with-unit">
+                                    <input type="number" id="riskFreeRate" name="risk_free_rate" min="0" max="0.20" step="0.005" value="0.04" required>
+                                    <span class="unit">%</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="divider">
+
+                        <!-- Sizing Type -->
+                        <div class="form-group">
+                            <label for="sizingType">Position Sizing Mode</label>
+                            <select id="sizingType" name="position_sizing">
+                                <option value="capital_pct" selected>Percent of Capital Allocation</option>
+                                <option value="fixed">Fixed Contract Count</option>
+                            </select>
+                        </div>
+
+                        <!-- Capital and Allocation Value -->
+                        <div class="form-row split">
+                            <div class="form-group">
+                                <label id="sizingValueLabel" for="sizingValue">Allocated Pct / Size</label>
+                                <div class="input-with-unit">
+                                    <input type="number" id="sizingValue" name="sizing_val" min="0.1" step="0.1" value="10" required>
+                                    <span class="unit" id="sizingValueUnit">%</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="initialCapital">Initial Capital</label>
+                                <div class="input-with-unit">
+                                    <span class="prefix">$</span>
+                                    <input type="number" id="initialCapital" name="initial_capital" min="1000" step="1000" value="100000" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Slippage Cost -->
+                        <div class="form-group">
+                            <label for="slippage">Slippage Per Leg (Credit reduction/Debit expansion)</label>
+                            <div class="input-with-unit">
+                                <span class="prefix">$</span>
+                                <input type="number" id="slippage" name="slippage" min="0.00" max="2.00" step="0.05" value="0.10" required>
+                                <span class="unit">/contract</span>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" id="btnRun">
+                            <i class="fa-solid fa-play"></i> Run Backtest
+                        </button>
+                    </form>
+                </div>
+            </aside>
+
+            <!-- Main Content Area -->
+            <main class="main-content">
+                <!-- Loader Overlay -->
+                <div class="loader-container hidden" id="loaderContainer">
+                    <div class="spinner"></div>
+                    <p class="loader-text">Simulating option chains and pricing contracts...</p>
+                </div>
+
+                <!-- Initial State Message -->
+                <div class="glass-panel empty-state" id="emptyState">
+                    <i class="fa-solid fa-chart-line-up empty-icon"></i>
+                    <h3>Welcome to the Options Backtesting Terminal</h3>
+                    <p>Select your parameter preferences on the left side panel and click "Run Backtest" to generate the performance analytics, equity growth curves, and transaction history.</p>
+                </div>
+
+                <!-- Backtest Results (Hidden by default) -->
+                <div class="results-layout hidden" id="resultsLayout">
+                    <!-- Cards Grid: Key Performance Indicators -->
+                    <div class="kpi-grid">
+                        <!-- Cumulative Return -->
+                        <div class="glass-panel kpi-card border-accent">
+                            <span class="kpi-label">Net Return</span>
+                            <div class="kpi-value-container">
+                                <span class="kpi-value positive" id="kpiReturn">0.00%</span>
+                            </div>
+                            <span class="kpi-desc" id="kpiReturnDollar">+$0.00 Net PnL</span>
+                        </div>
+                        <!-- Win Rate -->
+                        <div class="glass-panel kpi-card">
+                            <span class="kpi-label">Win Rate</span>
+                            <div class="kpi-value-container">
+                                <span class="kpi-value" id="kpiWinRate">0.0%</span>
+                            </div>
+                            <span class="kpi-desc" id="kpiWinLossRatio">0 Wins / 0 Losses</span>
+                        </div>
+                        <!-- Profit Factor -->
+                        <div class="glass-panel kpi-card">
+                            <span class="kpi-label">Profit Factor</span>
+                            <div class="kpi-value-container">
+                                <span class="kpi-value" id="kpiProfitFactor">0.00</span>
+                            </div>
+                            <span class="kpi-desc">Gross Profit / Gross Loss</span>
+                        </div>
+                        <!-- Max Drawdown -->
+                        <div class="glass-panel kpi-card">
+                            <span class="kpi-label">Max Drawdown</span>
+                            <div class="kpi-value-container">
+                                <span class="kpi-value negative" id="kpiDrawdown">0.00%</span>
+                            </div>
+                            <span class="kpi-desc" id="kpiDrawdownLabel">Historical peak-to-trough</span>
+                        </div>
+                        <!-- Sharpe Ratio -->
+                        <div class="glass-panel kpi-card">
+                            <span class="kpi-label">Sharpe Ratio</span>
+                            <div class="kpi-value-container">
+                                <span class="kpi-value" id="kpiSharpe">0.00</span>
+                            </div>
+                            <span class="kpi-desc">Annualized risk-adjusted</span>
+                        </div>
+                        <!-- Avg Trade PnL -->
+                        <div class="glass-panel kpi-card">
+                            <span class="kpi-label">Average PnL / Day</span>
+                            <div class="kpi-value-container">
+                                <span class="kpi-value" id="kpiAvgTrade">$0.00</span>
+                            </div>
+                            <span class="kpi-desc" id="kpiAvgWinLoss">Win: $0 | Loss: $0</span>
+                        </div>
+                    </div>
+
+                    <!-- Charts Section -->
+                    <div class="charts-grid">
+                        <!-- Chart 1: Equity Curve -->
+                        <div class="glass-panel chart-card full-width">
+                            <div class="chart-header">
+                                <h3 class="chart-title"><i class="fa-solid fa-chart-area"></i> Equity Growth Curve ($)</h3>
+                                <div class="chart-controls">
+                                    <button class="btn btn-sm btn-active" id="btnChartCap">Capital ($)</button>
+                                    <button class="btn btn-sm" id="btnChartPct">Percentage (%)</button>
+                                </div>
+                            </div>
+                            <div class="chart-wrapper">
+                                <canvas id="equityChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Chart 2: PnL Distribution -->
+                        <div class="glass-panel chart-card">
+                            <h3 class="chart-title"><i class="fa-solid fa-chart-bar"></i> Profit & Loss Distribution</h3>
+                            <div class="chart-wrapper">
+                                <canvas id="pnlDistChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Stats Highlights -->
+                        <div class="glass-panel stats-card">
+                            <h3 class="chart-title"><i class="fa-solid fa-circle-nodes"></i> Risk & Performance Details</h3>
+                            <div class="stats-table">
+                                <div class="stats-row">
+                                    <span class="stats-label">Total Trade Days</span>
+                                    <span class="stats-val" id="statTotalDays">0</span>
+                                </div>
+                                <div class="stats-row">
+                                    <span class="stats-label">Starting Capital</span>
+                                    <span class="stats-val" id="statStartCap">$0</span>
+                                </div>
+                                <div class="stats-row">
+                                    <span class="stats-label">Ending Capital</span>
+                                    <span class="stats-val" id="statEndCap">$0</span>
+                                </div>
+                                <div class="stats-row">
+                                    <span class="stats-label">Best Day PnL</span>
+                                    <span class="stats-val text-green" id="statBestTrade">$0</span>
+                                </div>
+                                <div class="stats-row">
+                                    <span class="stats-label">Worst Day PnL</span>
+                                    <span class="stats-val text-red" id="statWorstTrade">$0</span>
+                                </div>
+                                <div class="stats-row">
+                                    <span class="stats-label">Flat Days (No trade)</span>
+                                    <span class="stats-val" id="statFlatTrades">0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Trade Log Panel -->
+                    <div class="glass-panel log-panel">
+                        <div class="log-header">
+                            <h3 class="chart-title"><i class="fa-solid fa-list-check"></i> Transaction & Trade Log</h3>
+                            <div class="log-actions">
+                                <div class="log-filters">
+                                    <button class="btn btn-sm btn-active filter-btn" data-filter="all">All Days</button>
+                                    <button class="btn btn-sm filter-btn text-green" data-filter="wins">Wins</button>
+                                    <button class="btn btn-sm filter-btn text-red" data-filter="losses">Losses</button>
+                                </div>
+                                <div class="search-box">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="text" id="logSearch" placeholder="Search by date/strike...">
+                                </div>
+                                <button class="btn btn-secondary btn-sm" id="btnExportCSV">
+                                    <i class="fa-solid fa-file-export"></i> Export CSV
+                                </button>
+                            </div>
+                        </div>
+                        <div class="table-container">
+                            <table class="log-table" id="logTable">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th id="thEntryPrice">SPX noon</th>
+                                        <th id="thExitPrice">SPX 4pm</th>
+                                        <th id="thVolIndex">VIX</th>
+                                        <th>Put Legs (S/L)</th>
+                                        <th>Call Legs (S/L)</th>
+                                        <th>Net Credit</th>
+                                        <th>Debit Close</th>
+                                        <th>Contracts</th>
+                                        <th>Net PnL</th>
+                                        <th>Capital</th>
+                                        <th>Source</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="logTableBody">
+                                    <!-- Populated dynamically via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <!-- Table Pagination -->
+                        <div class="table-pagination">
+                            <span class="pagination-info" id="paginationInfo">Showing 0-0 of 0 trades</span>
+                            <div class="pagination-controls">
+                                <button class="btn btn-sm btn-icon" id="btnPrevPage" disabled><i class="fa-solid fa-angle-left"></i></button>
+                                <div class="page-numbers" id="pageNumbers">
+                                    <!-- Generated via JS -->
+                                </div>
+                                <button class="btn btn-sm btn-icon" id="btnNextPage" disabled><i class="fa-solid fa-angle-right"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Custom Script -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
