@@ -58,8 +58,24 @@ Position sizes are calculated using either:
 *   **Percent of Capital Mode**: Contracts traded = $\lfloor (\text{Current Capital} \times \text{Allocation } \%) / \text{Margin Per Contract} \rfloor$
 *   **Fixed Contract Count Mode**: Traded size is constant.
 
-### 5. Settlement & Closing Value (Exit)
-At the user's selected **Exit Time**:
+### 5. Intraday Stop Loss & Take Profit Risk Management
+To manage risk intraday, the engine simulates path-dependent trade execution by evaluating the position at hourly checkpoints between the **Entry Time** and **Exit Time** (supported checkpoint times: `10:00 AM`, `12:00 PM`, `2:00 PM`, `3:00 PM`, `3:30 PM`, `4:00 PM`).
+
+At each checkpoint $cp$, the system retrieves the index price $S_{cp}$ and calculates the time to expiration $t_{cp}$ (hours to 4:00 PM settlement, scaled to years). The four option legs are priced using the Black-Scholes model at these parameters, yielding the buy-back debit cost to close the condor:
+$$\text{Debit}_{cp} = \text{Premium}(\text{Short Put}) - \text{Premium}(\text{Long Put}) + \text{Premium}(\text{Short Call}) - \text{Premium}(\text{Long Call})$$
+
+The engine checks this debit value against the user-defined thresholds:
+1. **Take Profit (TP)**: If $\text{Debit}_{cp} \le \text{TP Threshold}$, where:
+   $$\text{TP Threshold} = \text{Net Credit} \times \left(1.0 - \frac{\text{Take Profit } \%}{100.0}\right)$$
+   The trade is closed immediately at $S_{cp}$, and the exit reason is logged as `Take Profit (Hour)`.
+2. **Stop Loss (SL)**: If $\text{Debit}_{cp} \ge \text{SL Threshold}$, where:
+   $$\text{SL Threshold} = \text{Net Credit} \times \text{Stop Loss Multiplier}$$
+   The trade is stopped out immediately at $S_{cp}$, and the exit reason is logged as `Stop Loss (Hour)`.
+
+If either threshold is breached, the loop terminates for the day, and subsequent checkpoints are skipped.
+
+### 6. Settlement & Final Closing (Exit)
+If neither stop loss nor take profit is triggered, the trade is held until the user's selected **Exit Time**:
 *   **Held to Expiration (4:00 PM)**: Options are cash-settled based on their intrinsic values. Loss is calculated as:
     $$\text{Debit Exit} = \min(\text{Wing Width}, \max(0, \text{Short Put} - S_{exit})) + \min(\text{Wing Width}, \max(0, S_{exit} - \text{Short Call}))$$
 *   **Early Exit (< 4:00 PM)**: The options are closed out early by buying back the short legs and selling the long legs. The system evaluates the remaining time to maturity ($t_{exit} > 0$) and prices all four legs using the Black-Scholes formula at the exit index price $S_{exit}$ to determine the debit cost to close.
