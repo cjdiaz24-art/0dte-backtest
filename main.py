@@ -5,6 +5,10 @@ from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from datetime import datetime
+from dotenv import load_dotenv
+
+# Load environment variables
+load_dotenv()
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -123,11 +127,11 @@ async def run_backtest(req: BacktestRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/refresh-data")
-async def refresh_data():
+async def refresh_data(provider: str = "yahoo"):
     global DATA_CACHE
     try:
-        logger.info("Forcing data refresh from Yahoo Finance...")
-        success = process_and_align_data(force_refresh=True)
+        logger.info(f"Forcing data refresh from {provider}...")
+        success = process_and_align_data(force_refresh=True, provider=provider)
         if not success:
             raise HTTPException(status_code=500, detail="Data refresh failed.")
         
@@ -143,6 +147,7 @@ async def refresh_data():
         df = get_cached_data("^GSPC")
         return {
             "status": "success", 
+            "provider": provider,
             "min_date": df["date_str"].min(),
             "max_date": df["date_str"].max(),
             "total_days": len(df)

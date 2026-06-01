@@ -209,17 +209,24 @@ function formatDateString(dateStr) {
     return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric', day: 'numeric' });
 }
 
-// Sync / refresh market data from Yahoo
+// Sync / refresh market data
 async function refreshMarketData() {
-    if (confirm('Refreshing data will fetch fresh daily and hourly quotes from Yahoo Finance. This may take about 5-15 seconds. Continue?')) {
+    const providerSelect = document.getElementById('dataProviderSelect');
+    const provider = providerSelect ? providerSelect.value : 'yahoo';
+    const providerName = provider === 'finnhub' ? 'Finnhub API' : 'Yahoo Finance';
+    
+    if (confirm(`Refreshing data will fetch fresh daily and hourly quotes from ${providerName}. This may take about 5-15 seconds. Continue?`)) {
         refreshIcon.classList.add('spinning');
         btnRefreshData.disabled = true;
         try {
-            const res = await fetch('/api/refresh-data', { method: 'POST' });
-            if (!res.ok) throw new Error('Data sync failed');
+            const res = await fetch(`/api/refresh-data?provider=${provider}`, { method: 'POST' });
+            if (!res.ok) {
+                const errorData = await res.json().catch(() => ({}));
+                throw new Error(errorData.detail || 'Data sync failed');
+            }
             
             const data = await res.json();
-            alert(`Sync complete! Loaded ${data.total_days} total trading days.`);
+            alert(`Sync complete! Loaded ${data.total_days} total trading days using ${providerName}.`);
             await fetchDates();
         } catch (e) {
             alert('Error syncing data: ' + e.message);
@@ -610,7 +617,7 @@ function renderTable() {
             exitBadge = `<span class="badge badge-flat"><i class="fa-solid fa-clock"></i> ${t.exit_reason}</span>`;
         }
         
-        const sourceBadge = `<span class="badge-source ${sourceClass}" style="margin-top: 4px; display: inline-block;">${t.source.split(' ')[0]}</span>`;
+        const sourceBadge = `<span class="badge-source ${sourceClass}" style="margin-top: 4px; display: inline-block;">${t.source}</span>`;
 
         tr.innerHTML = `
             <td><strong>${weekday}, ${t.date}</strong></td>

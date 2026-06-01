@@ -84,11 +84,19 @@ If neither stop loss nor take profit is triggered, the trade is held until the u
 
 ## 3. Data Integration & APIs
 
-*   **API Provider**: Yahoo Finance API (specifically `https://query2.finance.yahoo.com/v8/finance/chart/` endpoints).
+*   **API Providers**:
+    *   **Yahoo Finance API**: Used for broad historical charts (via standard query2 chart endpoints). This is the default provider and does not require credentials.
+    *   **Finnhub API**: Integrate your API key from the [Finnhub Dashboard](https://finnhub.io/dashboard) to fetch stock and index candle data.
+*   **API Key Configuration**: To use Finnhub, create a `.env` file in the root directory:
+    ```env
+    FINNHUB_API_KEY=your_actual_api_key_here
+    ```
+*   **Symbology & Graceful Fallback**:
+    *   Finnhub's free tier has limitations fetching direct index quotes (like `^GSPC` or `^VIX`). The data manager automatically handles this by attempting the index directly, falling back to liquid ETF proxies (e.g. `SPY`, `QQQ`, `IWM`, `VIXY`, `VXX`), scaling them appropriately (e.g. 10x for SPY to approximate SPX), and finally falling back to Yahoo Finance if no data is found or the key is not set.
 *   **Data Flow**:
     *   **Underlying Indexes & Volatility Index daily tables**: Synchronized to get historical dates.
     *   **Underlying index hourly tables**: Synchronized to get hourly index bars.
-    *   **Caching**: To optimize API traffic and maintain instant backtest loads, all synced data is cached locally in a SQLite database (`data.db`) and pre-warmed in-memory upon FastAPI application startup.
+    *   **Caching**: Synced data is cached locally in a SQLite database (`data.db`) along with provider metadata, and pre-warmed in-memory upon FastAPI application startup.
 
 ---
 
@@ -117,7 +125,14 @@ If neither stop loss nor take profit is triggered, the trade is held until the u
 ### Quick Start Setup
 The application includes a setup and launch script (`run.sh`).
 
-1.  **Run the application wrapper**:
+1.  **Configure API Credentials (Optional)**:
+    Create a `.env` file in the root of the project:
+    ```env
+    FINNHUB_API_KEY=your_api_key_here
+    ```
+    If this key is not configured or fails to retrieve data, the application will automatically fall back to Yahoo Finance.
+
+2.  **Run the application wrapper**:
     ```bash
     chmod +x run.sh
     ./run.sh

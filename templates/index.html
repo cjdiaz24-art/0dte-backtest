@@ -31,9 +31,15 @@
                 <div class="data-range-badge" id="dataRangeBadge">
                     <i class="fa-solid fa-database"></i> Loading database scope...
                 </div>
-                <button class="btn btn-secondary" id="btnRefreshData" title="Fetch fresh daily/hourly data from Yahoo Finance">
-                    <i class="fa-solid fa-arrows-rotate" id="refreshIcon"></i> Sync Data
-                </button>
+                <div class="sync-controls" style="display: flex; gap: 8px; align-items: center;">
+                    <select id="dataProviderSelect" class="provider-select" style="width: 140px; height: 38px; padding: 0 12px; font-size: 13px; font-family: var(--font-body); background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border-color); border-radius: 8px; color: #ffffff; cursor: pointer; outline: none; transition: border-color 0.2s; -webkit-appearance: none; -moz-appearance: none; appearance: none;">
+                        <option value="yahoo">Yahoo Finance</option>
+                        <option value="finnhub">Finnhub API</option>
+                    </select>
+                    <button class="btn btn-secondary" id="btnRefreshData" title="Sync historical daily & hourly data from the selected provider" style="height: 38px;">
+                        <i class="fa-solid fa-arrows-rotate" id="refreshIcon"></i> Sync Data
+                    </button>
+                </div>
             </div>
         </header>
 
